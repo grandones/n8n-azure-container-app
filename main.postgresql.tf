@@ -2,6 +2,12 @@ resource "random_password" "myadminpassword" {
   length           = 16
   override_special = "_%@"
   special          = true
+
+  # Imported from Key Vault when the state was rebuilt; never regenerate it,
+  # or the database password would rotate.
+  lifecycle {
+    ignore_changes = all
+  }
 }
 
 module "postgresql" {

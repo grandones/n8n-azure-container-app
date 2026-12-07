@@ -107,10 +107,21 @@ This repository was created to provide a more affordable and accessible way to h
   }
   ```
 
-- **Initialize Terraform**
-  ```powershell
-  terraform init
+- **Initialize Terraform (remote state)**
+
+  State is kept in Azure Storage, not on the machine that runs Terraform, so any
+  machine (or Azure Cloud Shell) can plan and apply. The deployed instance uses:
+  ```bash
+  terraform init \
+    -backend-config="resource_group_name=RG-AuxilityChatApp-001" \
+    -backend-config="storage_account_name=sttfstaten8ngt9l" \
+    -backend-config="container_name=tfstate" \
+    -backend-config="key=n8n.tfstate"
   ```
+  The state for the existing deployment was rebuilt in Dec 2026 with
+  `scripts/rebuild-state.sh` after the original local state file was lost. That
+  script creates the state storage if missing and imports every resource; it is
+  safe to re-run (resources already in state are skipped).
 
 - **Plan and apply (existing Resource Group)**
   ```powershell
@@ -120,7 +131,7 @@ This repository was created to provide a more affordable and accessible way to h
   terraform plan -out tfplan `
     -var "subscription_id=$sub" `
     -var "resource_group_name=$rg" `
-    -var "deploy_mcp=false"
+    -var "deploy_mcp=true"   # the deployed instance runs ca-gt9l-mcp; false would destroy it
 
   terraform apply tfplan
   ```

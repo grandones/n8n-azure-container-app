@@ -11,6 +11,12 @@ resource "azurerm_container_app_environment_storage" "this" {
   account_name                 = module.storage.name
   container_app_environment_id = azurerm_container_app_environment.this.id
   share_name                   = "n8nconfig"
+
+  # The access key cannot be read back from Azure, so an imported state always
+  # shows a diff here.
+  lifecycle {
+    ignore_changes = [access_key]
+  }
 }
 
 module "container_app_n8n" {
@@ -25,13 +31,17 @@ module "container_app_n8n" {
   tags                                  = var.tags
 
   template = {
+    # n8n without queue mode supports a single main process: a second replica
+    # double-fires schedules and serves a mismatched editor build.
     min_replicas = 1
+    max_replicas = 1
     containers = [
       {
         name   = "n8n"
         memory = "1.5Gi"
         cpu    = 0.75
-        image  = "docker.io/n8nio/n8n:latest"
+        # Pinned: upgrade deliberately (n8n migrates its DB on start and cannot go back).
+        image  = "docker.io/n8nio/n8n:3.4.5"
 
         env = [
           {
@@ -111,24 +121,23 @@ module "container_app_n8n" {
           }
         ]
 
-        probes = [
+        # avm-res-app-containerapp 0.4.0 reads liveness_probes/readiness_probes;
+        # an earlier generic `probes` list was silently ignored by the module.
+        liveness_probes = [
           {
-            type = "Liveness"
-            http_get = {
-              path = "/healthz"
-              port = 5678
-            }
-            initial_delay_seconds = 60
-            period_seconds        = 10
-          },
+            transport        = "HTTP"
+            path             = "/healthz"
+            port             = 5678
+            initial_delay    = 60
+            interval_seconds = 10
+          }
+        ]
+        readiness_probes = [
           {
-            type = "Readiness"
-            http_get = {
-              path = "/healthz"
-              port = 5678
-            }
-            initial_delay_seconds = 10
-            period_seconds        = 10
+            transport        = "HTTP"
+            path             = "/healthz"
+            port             = 5678
+            interval_seconds = 10
           }
         ]
       }

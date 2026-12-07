@@ -1,6 +1,10 @@
 module "naming" {
   source  = "Azure/naming/azurerm"
   version = "0.4.0"
+
+  # Pins the random suffix of the deployed resources (ca-gt9l-n8n, psql-gt9l, ...)
+  # so names stay stable if the state is ever rebuilt.
+  unique-seed = "gt9l"
 }
 
 resource "azurerm_resource_group" "this" {
